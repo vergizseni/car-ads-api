@@ -16,9 +16,13 @@ $config = [
     ],
     'components' => [
         'request' => [
-            // !!! insert a secret key in the following (if it is empty) - this is required by cookie validation
-            'cookieValidationKey' => '',
-        ],
+    'cookieValidationKey' => 'your-secret-key-here-for-car-ads-api',
+    'parsers' => [
+        'application/json' => 'yii\web\JsonParser',
+    ],
+    'csrfParam' => '_csrf-car-ads',
+    'enableCsrfValidation' => false,
+],
         'cache' => [
             'class' => 'yii\caching\FileCache',
         ],
@@ -36,23 +40,25 @@ $config = [
             'useFileTransport' => true,
         ],
         'log' => [
-            'traceLevel' => YII_DEBUG ? 3 : 0,
+            'traceLevel' => 3,
             'targets' => [
                 [
                     'class' => 'yii\log\FileTarget',
-                    'levels' => ['error', 'warning'],
+                    'logVars' => ['_GET', '_POST', '_FILES', '_COOKIE', '_SESSION'],
+                    'levels' => ['error', 'warning', 'info'],
                 ],
             ],
         ],
         'db' => $db,
-        /*
         'urlManager' => [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
-            'rules' => [
-            ],
+         'rules' => [
+             'car/create' => 'car/create',
+             'car/list' => 'car/list', 
+             'car/<id:\d+>' => 'car/view',
+          ],
         ],
-        */
     ],
     'params' => $params,
 ];
