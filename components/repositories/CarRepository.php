@@ -4,8 +4,9 @@ namespace app\components\repositories;
 
 use app\components\entities\Car;
 use app\components\entities\CarOption;
+use app\models\Car as CarModel;
+use app\models\CarOption as CarOptionModel;
 use yii\db\Connection;
-use yii\db\Query;
 
 class CarRepository implements CarRepositoryInterface
 {
@@ -17,60 +18,104 @@ class CarRepository implements CarRepositoryInterface
     }
 
     public function save(Car $car): Car
-     {
-         $this->db->transaction(function() use ($car){
-             $this->db->createCommand()
-              ->insert('car', [
-                  'title' => $car->title,
-                  'description' => $car->description,
-                  'price' => $car->price,
-                  'photo_url' => $car->photo_url,
-                  'contacts' => $car->contacts,
-       ])
-       ->execute();
+    {
+        $this->db->transaction(function() use ($car) {
+            $carModel = new CarModel();
+            $carModel->title = $car->title;
+            $carModel->description = $car->description;
+            $carModel->price = $car->price;
+            $carModel->photo_url = $car->photo_url;
+            $carModel->contacts = $car->contacts;
+            
+            if (!$carModel->save()) {
+                throw new \Exception('Ошибка сохранения автомобиля: ' . implode(', ', $carModel->getFirstErrors()));
+            }
 
-       $car->id = $this->db->getLastInsertID();
+            $car->id = $carModel->id;
+            $car->created_at = $carModel->created_at;
 
-       if($car->option !== null){
-          $this->saveCarOptions($car->id, $car->options);
-       }
-   });
+            if ($car->options !== null) {
+                $optionModel = new CarOptionModel();
+                $optionModel->car_id = $carModel->id;
+                $optionModel->brand = $car->options->brand;
+                $optionModel->model = $car->options->model;
+                $optionModel->year = $car->options->year;
+                $optionModel->body = $car->options->body;
+                $optionModel->mileage = $car->options->mileage;
+                
+                if (!$optionModel->save()) {
+                    throw new \Exception('Ошибка сохранения характеристик: ' . implode(', ', $optionModel->getFirstErrors()));
+                }
+            }
+        });
 
         return $car;
     }
 
     public function findById(int $id): ?Car
     {
-        $carData = (new Query())
-            ->from('car')
-            ->where(['id' => $id])
-            ->one($this->db);
+        $carModel = CarModel::find()->with('carOption')->where(['id' => $id])->one();
 
-        if(!$carData){
+        if (!$carModel) {
             return null;
         }
 
-        $car = $this->mapToCar($carData);
-        $car->options = $this->findCarOptions($id);
+        $car = new Car(
+            $carModel->title,
+            (float)$carModel->price,
+            $carModel->contacts,
+            $carModel->description,
+            $carModel->photo_url
+        );
+
+        $car->id = $carModel->id;
+        $car->created_at = $carModel->created_at;
+
+        if ($carModel->carOption) {
+            $car->options = new CarOption(
+                $carModel->carOption->brand,
+                $carModel->carOption->model,
+                $carModel->carOption->year,
+                $carModel->carOption->body,
+                $carModel->carOption->mileage
+            );
+        }
 
         return $car;
     }
 
     public function findAll(int $page = 1, int $perPage = 10): array
     {
-        $offset = ($page - 1) * $perPage;
-
-        $carData = (new Query())
-            ->from('car')
-            ->orderBy(['created_at' => SORT_DESC])
-            ->limit($perPage)
-            ->offset($offset)
-            ->all($this->db);
+        $query = CarModel::find()->with('carOption');
+        $total = $query->count();
+        
+        $carsModels = $query->offset(($page - 1) * $perPage)
+                           ->limit($perPage)
+                           ->all();
 
         $cars = [];
+        foreach ($carsModels as $carModel) {
+            $car = new Car(
+                $carModel->title,
+                (float)$carModel->price,
+                $carModel->contacts,
+                $carModel->description,
+                $carModel->photo_url
+            );
+            
+            $car->id = $carModel->id;
+            $car->created_at = $carModel->created_at;
 
-        foreach ($carsData as $carData){
-            $car = $this->mapToCar($carData);
+            if ($carModel->carOption) {
+                $car->options = new CarOption(
+                    $carModel->carOption->brand,
+                    $carModel->carOption->model,
+                    $carModel->carOption->year,
+                    $carModel->carOption->body,
+                    $carModel->carOption->mileage
+                );
+            }
+
             $cars[] = $car;
         }
 
@@ -79,69 +124,19 @@ class CarRepository implements CarRepositoryInterface
             'pagination' => [
                 'page' => $page,
                 'perPage' => $perPage,
-                'total' => (new Query())
-                    ->from('car')
-                    ->count('*', $this->db)
+                'total' => $total,
+                'totalPages' => ceil($total / $perPage)
             ]
         ];
     }
 
     public function delete(int $id): bool
     {
-        $deleted = $this->db->createCommand()
-            ->delete('car', ['id' => $id])
-            ->execute();
-
-        return $deleted > 0;
-    }
-
-    private function saveCarOptions(int $carId, CarOption $options): void 
-    {
-        $this->db->createCommand()
-            ->insert('car_option', [
-                'car_id' => $carId,
-                'brand' => $options->brand,
-                'model' => $options->model,
-                'year' => $options->year,
-                'body' => $options->body,
-                'mileage' => $options->mileage,
-            ])
-            ->execute();
-    }
-
-    private function findCarOptions(int $carId): ?CarOption
-    {
-        $carOptionData = (new Query())
-            ->from('car_option')
-            ->where(['car_id' => $carId])
-            ->one($this->db);
-
-        if(!$carOptionData){
-            return null;
+        $carModel = CarModel::findOne($id);
+        if (!$carModel) {
+            return false;
         }
-
-        return new CarOption(
-            $carOptionData['brand'],
-            $carOptionData['model'],
-            $carOptionData['year'],
-            $carOptionData['body'],
-            $carOptionData['mileage']
-        );
-    }
-
-    private function mapToCar(array $data): Car
-    {
-       $car = new Car(
-            $data['title'],
-            (float)$data['price'],
-            $data['description'],
-            $data['photo_url'],
-            $data['contacts'],
-        );
-
-        $car->id = (int)$data['id'];
-        $car->createdAt = $data['created_at'];
-
-        return $car;
+        
+        return $carModel->delete() > 0;
     }
 }

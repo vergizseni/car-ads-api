@@ -14,111 +14,26 @@ class CarController extends Controller
     public function __construct($id, $module, $config = [])
     {
         parent::__construct($id, $module, $config);
-        $this->carService = new class {
-            public function getCar($id) { 
-                if ($id > 10) {
-                    return null;
-                }
-                
-                return [
-                    'id' => $id,
-                    'title' => "Toyota Camry $id",
-                    'description' => "Отличное состояние, один владелец",
-                    'price' => 25000.50 + ($id * 1000),
-                    'photo_url' => "https://example.com/car$id.jpg",
-                    'contacts' => "+7999123456$id",
-                    'created_at' => date('Y-m-d H:i:s'),
-                    'options' => [
-                        'brand' => 'Toyota',
-                        'model' => 'Camry',
-                        'year' => 2020 + $id,
-                        'body' => 'sedan',
-                        'mileage' => 15000 + ($id * 5000)
-                    ]
-                ];
-            }
+    
+        \Yii::info("=== CarController constructor ===");
+
+        try {
+            $this->carService = \Yii::$container->get(\app\components\services\CarServiceInterface::class);
+            \Yii::info("✓ Using REAL Service from DI");
             
-            public function createCar($carData) { 
-              
-                if (empty($carData->title)) {
-                    throw new BadRequestHttpException('Поле "title" обязательно для заполнения');
-                }
-                if (empty($carData->price) || $carData->price <= 0) {
-                    throw new BadRequestHttpException('Поле "price" должно быть положительным числом');
-                }
-                if (empty($carData->contacts)) {
-                    throw new BadRequestHttpException('Поле "contacts" обязательно для заполнения');
-                }
-                
-                
-                if (isset($carData->options) && $carData->options !== null) {
-                    $requiredOptions = ['brand', 'model', 'year', 'body', 'mileage'];
-                    foreach ($requiredOptions as $field) {
-                        if (empty($carData->options[$field])) {
-                            throw new BadRequestHttpException("Поле '{$field}' в options обязательно для заполнения");
-                        }
-                    }
-                    
-                    if ($carData->options['year'] < 1900 || $carData->options['year'] > date('Y') + 1) {
-                        throw new BadRequestHttpException('Некорректный год выпуска');
-                    }
-                    
-                    if ($carData->options['mileage'] < 0) {
-                        throw new BadRequestHttpException('Пробег не может быть отрицательным');
-                    }
-                }
-                
-                
-                return [
-                    'id' => rand(1, 1000),
-                    'title' => $carData->title,
-                    'description' => $carData->description ?? null,
-                    'price' => (float)$carData->price,
-                    'photo_url' => $carData->photo_url ?? null,
-                    'contacts' => $carData->contacts,
-                    'created_at' => date('Y-m-d H:i:s'),
-                    'options' => $carData->options ?? null
-                ];
-            }
+        } catch (\Exception $e) {
+            \Yii::error("DI Service FAILED: " . $e->getMessage());
             
-            public function getCarsList($page) { 
-                if ($page <= 0) {
-                    throw new BadRequestHttpException('Номер страницы должен быть положительным числом');
-                }
+            try {
+                $repository = new \app\components\repositories\CarRepository(\Yii::$app->db);
+                $this->carService = new \app\components\services\CarService($repository);
+                \Yii::info("✓ Using REAL Service created manually");
                 
-                $perPage = 10;
-                $totalCars = 25; 
-                
-             
-                $cars = [];
-                $startId = ($page - 1) * $perPage + 1;
-                
-                for ($i = 0; $i < $perPage; $i++) {
-                    $carId = $startId + $i;
-                    if ($carId > $totalCars) break;
-                    
-                    $cars[] = [
-                        'id' => $carId,
-                        'title' => "Car $carId",
-                        'description' => "Description for car $carId",
-                        'price' => 20000.00 + ($carId * 1000),
-                        'photo_url' => "https://example.com/photo$carId.jpg",
-                        'contacts' => "+7999000" . sprintf('%04d', $carId),
-                        'created_at' => date('Y-m-d H:i:s', time() - ($carId * 3600))
-                    ];
-                }
-                
-                return [
-                    'cars' => $cars,
-                    'pagination' => [
-                        'page' => $page,
-                        'perPage' => $perPage,
-                        'total' => $totalCars,
-                        'totalPages' => ceil($totalCars / $perPage)
-                    ]
-                ];
+            } catch (\Exception $e2) {
+                \Yii::error("Manual Service FAILED: " . $e2->getMessage());
+                throw new \yii\web\ServerErrorHttpException('Service initialization failed: ' . $e2->getMessage());
             }
-        };
+        }
     }
 
     public function behaviors()

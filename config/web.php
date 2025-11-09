@@ -54,6 +54,11 @@ $config = [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
          'rules' => [
+
+            'POST api/cars' => 'car/create',
+            'GET api/cars' => 'car/list',
+            'GET api/cars/<id:\d+>' => 'car/view',
+
              'car/create' => 'car/create',
              'car/list' => 'car/list', 
              'car/<id:\d+>' => 'car/view',

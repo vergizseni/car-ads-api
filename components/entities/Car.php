@@ -2,7 +2,6 @@
 
 namespace app\components\entities;
 
-//сущность авто
 
 class Car 
 {
@@ -13,7 +12,7 @@ class Car
     public ?string $photo_url = null;
     public string $contacts;
     public ?string $created_at = null;
-    public ?CarOption $option = null;
+    public ?CarOption $options = null;
 
     public function __construct(
          string $title,
@@ -21,7 +20,7 @@ class Car
          string $contacts,
          ?string $description = null,
          ?string $photo_url = null,
-         ?CarOption $option = null
+         ?CarOption $options = null
     )
     {
         $this->title = $title;
@@ -29,7 +28,7 @@ class Car
         $this->contacts = $contacts;
         $this->description = $description;
         $this->photo_url = $photo_url;
-        $this->option = $option;
+        $this->options = $options;
 
     }
 }

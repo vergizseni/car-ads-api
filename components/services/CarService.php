@@ -8,7 +8,7 @@ use app\components\entities\CarOption;
 use app\components\repositories\CarRepositoryInterface;
 use yii\web\BadRequestHttpException;
 
-class CarService
+class CarService implements CarServiceInterface
 {
     private CarRepositoryInterface $carRepository;
 
@@ -35,9 +35,9 @@ class CarService
             $carData->photo_url
        );
 
-       if($carData->option !== null){
-        $this->validateCarOption($carData->option);
-        $car->options = $this->createCarOptions($carData->option);
+       if($carData->options !== null){
+        $this->validateCarOption($carData->options);
+        $car->options = $this->createCarOptions($carData->options);
        }
 
        return $this->carRepository->save($car);
@@ -52,7 +52,7 @@ class CarService
        return $this->carRepository->findById($id);
     }
 
-    public function getCarList(int $page = 1): array
+    public function getCarsList(int $page = 1): array
     {
         if($page <= 0){
             throw new BadRequestHttpException('Неверный номер страницы');
