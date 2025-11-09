@@ -83,29 +83,32 @@ class CarController extends Controller
 
     public function actionCreate()
     {
-        try {
-            $request = \Yii::$app->request;
-            
-            $car = $this->carService->createCar((object)[
-                'title' => $request->post('title'),
-                'description' => $request->post('description'),
-                'price' => $request->post('price'),
-                'photo_url' => $request->post('photo_url'),
-                'contacts' => $request->post('contacts'),
-                'options' => $request->post('options')
-            ]);
+         try {
+        $request = \Yii::$app->request;
+        $data = $request->getBodyParams();
+        
+        $carData = new \app\components\entities\CarCreateDto(
+            $data['title'],
+            (float)$data['price'],
+            $data['contacts'],
+            $data['description'] ?? null,
+            $data['photo_url'] ?? null,
+            $data['options'] ?? null
+        );
 
-            \Yii::$app->response->setStatusCode(201);
-            return $car;
+        $car = $this->carService->createCar($carData);
+
+        \Yii::$app->response->setStatusCode(201);
+        return $car;
 
         } catch (BadRequestHttpException $e) {
-            \Yii::$app->response->setStatusCode(400);
-            return ['error' => $e->getMessage()];
+        \Yii::$app->response->setStatusCode(400);
+        return ['error' => $e->getMessage()];
         } catch (\Exception $e) {
-            \Yii::$app->response->setStatusCode(500);
-            return ['error' => 'Внутренняя ошибка сервера'];
-        }
+        \Yii::$app->response->setStatusCode(500);
+        return ['error' => 'Внутренняя ошибка сервера'];
     }
+}
 
     public function actionList()
     {
