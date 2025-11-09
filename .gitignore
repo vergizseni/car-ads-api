@@ -1,0 +1,31 @@
+# Yii2 specific
+/runtime/
+/web/assets/
+/web/index-test.php
+yii_test
+
+# Composer
+/vendor/
+/composer.lock
+
+# Environment files
+.env
+.env.local
+.env.production
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Testing
+/codeception/
+/tests/_output/
